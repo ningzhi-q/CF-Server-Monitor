@@ -315,6 +315,8 @@ export default {
   saveFailedUnknown: '[ERROR] 保存に失敗しました: 不明なエラー',
   addFailed: '[ERROR] 追加に失敗しました',
   serverAdded: 'サーバーを追加しました',
+  serverAddedAndCopied: 'サーバーを追加し、インストールコマンドをコピーしました',
+  serverAddedCopyFailed: 'サーバーは追加されましたが、インストールコマンドを自動コピーできませんでした。コピー画面を使用してください。',
   serverUpdated: 'サーバーを更新しました',
   batchEdit: '一括編集',
   batchEditSuccess: '[OK] {count} 台のサーバーを一括編集しました',

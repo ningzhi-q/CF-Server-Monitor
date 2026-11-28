@@ -315,6 +315,8 @@ export default {
   saveFailedUnknown: '[ERROR] Gagal menyimpan: Kesalahan tidak diketahui',
   addFailed: '[ERROR] Gagal menambahkan',
   serverAdded: 'Server ditambahkan',
+  serverAddedAndCopied: 'Server ditambahkan; perintah instalasi disalin',
+  serverAddedCopyFailed: 'Server ditambahkan, tetapi perintah instalasi tidak dapat disalin otomatis. Gunakan dialog penyalinan.',
   serverUpdated: 'Server diperbarui',
   batchEdit: 'Edit Massal',
   batchEditSuccess: '[OK] {count} server berhasil diedit massal',
