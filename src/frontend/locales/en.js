@@ -315,6 +315,8 @@ export default {
   saveFailedUnknown: '[ERROR] Save failed: Unknown error',
   addFailed: '[ERROR] Add failed',
   serverAdded: 'Server added',
+  serverAddedAndCopied: 'Server added; install command copied',
+  serverAddedCopyFailed: 'Server added, but the install command could not be copied automatically. Use the copy dialog.',
   serverUpdated: 'Server updated',
   batchEdit: 'Batch Edit',
   batchEditSuccess: '[OK] Batch edited {count} servers',

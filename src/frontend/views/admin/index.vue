@@ -1737,10 +1737,21 @@ const addServer = async () => {
   try {
     const result = await adminApiForSite({ action: 'add', name, server_group: newServerGroup.value })
     if (!result.error) {
-      saveResult.value = { success: true, message: getMessage(result.data.message) || trans.value.serverAdded }
+      const serverId = result.data?.id
       newServerName.value = ''
       newServerGroup.value = ''
-      loadServers()
+      const copied = serverId ? await copyInstallCommand(serverId) : false
+      await loadServers()
+      saveResult.value = {
+        success: true,
+        message: copied ? trans.value.serverAddedAndCopied : trans.value.serverAddedCopyFailed
+      }
+      if (!copied && serverId) {
+        // Automatic clipboard writes can be rejected when the add request has
+        // outlived the browser's transient user activation. Keep the command
+        // visible in the existing copy dialog so it can be copied manually.
+        copyCmd(serverId)
+      }
     } else {
       saveResult.value = { success: false, error: getMessage(result.error) || 'Fail' }
     }
@@ -1752,6 +1763,15 @@ const addServer = async () => {
 const getInstallCommand = (serverId) => {
   const HOST = selectedApiBase.value
   return `curl -sL ${HOST}/install.sh | bash -s install -id=${serverId} -secret='${apiSecret.value}' -url=${HOST}/update`
+}
+
+const copyInstallCommand = async (serverId) => {
+  try {
+    return await copyTextToClipboard(getInstallCommand(serverId))
+  } catch (e) {
+    console.error('[ERROR] Copy install command after server add failed:', e)
+    return false
+  }
 }
 
 const resolveServerPingNode = (server, field) => {

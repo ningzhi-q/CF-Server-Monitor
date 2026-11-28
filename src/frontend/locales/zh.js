@@ -316,6 +316,8 @@ export default {
   saveFailedUnknown: '[错误] 保存失败：未知错误',
   addFailed: '[错误] 添加失败',
   serverAdded: '服务器已添加',
+  serverAddedAndCopied: '服务器已添加，执行代码已复制',
+  serverAddedCopyFailed: '服务器已添加，但执行代码未能自动复制，请在弹窗中点击复制',
   serverUpdated: '服务器信息已更新',
   batchEdit: '批量编辑',
   batchEditSuccess: '[成功] 已批量编辑 {count} 台服务器',

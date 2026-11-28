@@ -315,6 +315,8 @@ export default {
   saveFailedUnknown: '[ERREUR] Échec de l’enregistrement : erreur inconnue',
   addFailed: '[ERREUR] Échec de l’ajout',
   serverAdded: 'Serveur ajouté',
+  serverAddedAndCopied: 'Serveur ajouté ; commande d’installation copiée',
+  serverAddedCopyFailed: 'Serveur ajouté, mais la commande d’installation n’a pas pu être copiée automatiquement. Utilisez la fenêtre de copie.',
   serverUpdated: 'Serveur mis à jour',
   batchEdit: 'Édition en lot',
   batchEditSuccess: '[OK] {count} serveurs modifiés en lot',

@@ -315,6 +315,8 @@ export default {
   saveFailedUnknown: '[ERROR] Error al guardar: error desconocido',
   addFailed: '[ERROR] Error al agregar',
   serverAdded: 'Servidor agregado',
+  serverAddedAndCopied: 'Servidor agregado; comando de instalación copiado',
+  serverAddedCopyFailed: 'Servidor agregado, pero el comando de instalación no se pudo copiar automáticamente. Usa el cuadro de copia.',
   serverUpdated: 'Servidor actualizado',
   batchEdit: 'Edición en lote',
   batchEditSuccess: '[OK] Se editaron {count} servidores en lote',
