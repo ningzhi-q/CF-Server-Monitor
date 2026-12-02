@@ -333,6 +333,7 @@ const RICH_SITE = {
   notification_webhook_format: 'json',
   notification_webhook_headers: '{"X-Token":"abc"}',
   notification_webhook_body: '{"text":"{{message}}"}',
+  notification_title: '我的监控 {{event}}',
   notification_template: '{{emoji}} {{event}} {{message}}',
   cloudflare_account_id: 'acc-1',
   cloudflare_token: 'cf-token-1',
@@ -604,4 +605,32 @@ test('一次性与永久在导入、编辑、导出后保留，自动续费被�
   assert.equal(saved.billing_cycle, 'one_time');
   assert.equal(saved.expire_date, 'never');
   assert.equal(saved.auto_renewal, '0');
+});
+
+test('通知标题保存、回读、部分更新及发送测试使用同一配置', async t => {
+  await seedSettings({ jwt_secret: JWT_SECRET, tg_notify: '0', expire_reminder: '0' }, {});
+  const title = '  我的节点 · {{event}}  ';
+  assert.equal((await saveNotificationSettings({ notification_title: title })).status, 200);
+  assert.equal((await readSetting('site_options')).notification_title, title.trim());
+  assert.equal((await notificationAdminCall({ action: 'get_settings' })).data.settings.notification_title, title.trim());
+  await saveNotificationSettings({ show_price: 'false' });
+  assert.equal((await loadSiteSettings(db)).notification_title, title.trim());
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    sent.push(JSON.parse(options.body));
+    return new Response('{"ok":true}');
+  });
+  const tested = await notificationAdminCall({
+    action: 'send_test_notification',
+    tg_bot_token: 'https://open.feishu.cn/open-apis/bot/v2/hook/test',
+    notification_title: '未保存标题 {{event}}',
+    notification_language: 'zh',
+    notification_template: '{{grouped_message}}'
+  });
+  assert.equal(tested.status, 200);
+  assert.equal(sent[0].card.header.title.content, '未保存标题 测试通知');
+  assert.equal(sent[0].card.body.elements[0].content, '这是一条来自 CF Server Monitor 的测试消息。');
+  assert.equal((await loadSiteSettings(db)).notification_title, title.trim(), '发送测试不会保存标题');
+  await saveNotificationSettings({ notification_title: ' ' });
+  assert.equal((await loadSiteSettings(db)).notification_title, '💌 Cloudflare Server Monitor');
 });

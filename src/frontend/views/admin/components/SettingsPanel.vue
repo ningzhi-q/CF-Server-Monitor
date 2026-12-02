@@ -499,7 +499,20 @@
 
         <div class="form-row">
           <div class="form-group flex-1">
-            <label class="form-label">{{ trans.notificationTemplate || 'Notification Template' }}</label>
+            <label class="form-label">
+              {{ trans.notificationTitle }}
+              <HelpTooltip :text="trans.notificationTitleTip" />
+            </label>
+            <input type="text" v-model="settings.notification_title" class="form-input" placeholder="💌 Cloudflare Server Monitor">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label class="form-label">
+              {{ trans.notificationTemplate || 'Notification Template' }}
+              <HelpTooltip :text="trans.notificationTemplateTip" />
+            </label>
             <textarea
               v-model="settings.notification_template"
               class="form-textarea"

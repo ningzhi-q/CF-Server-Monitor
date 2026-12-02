@@ -1384,6 +1384,8 @@ Header：`X-Turnstile-Token: <token>`（当 `site_options.turnstile_enabled` 或
 - Turnstile：本次请求把 `turnstile_enabled` 或 `turnstile_login_enabled` 设为 `true` 时，必须同时提供非空 `turnstile_site_key` 与 `turnstile_secret_key`
 - 通知：规范化后的 `tg_notify` 非 `0`、`online_notify` 为 `true`、`expire_reminder` 为 `1`-`365`，或存在资源告警规则时，必须配置有效通知渠道。内置渠道（含 SMTP）要求非空 `tg_bot_token`；自定义 Webhook 渠道要求非空 `notification_webhook_url`。部分更新使用本次字段与现有配置合并后的有效值校验
 - `online_notify`：上线提醒独立开关，规范为 `'true'|'false'`。节点由离线恢复上线时通知一次，沿用已有恢复事件文案和通知模板。缺失、`null` 或空字符串时，按 `tg_notify` 是否开启兼容旧版恢复通知；显式关闭优先。支持设置导入导出，详见 [上线提醒说明](docs/online-notifications.md)
+- `notification_title`：通知标题模板，默认为 `💌 Cloudflare Server Monitor`；空值恢复默认。支持 `{{emoji}}`、`{{event}}`、`{{group}}` 等变量，渲染结果通过 `{{title}}` 提供给正文与 Webhook。飞书卡片标题使用此值；支持部分更新和设置导入导出
+- 通知正文新增 `{{group}}` / `{{groups}}` / `{{server_group}}`（涉及的非空分组去重后以逗号连接）及 `{{grouped_message}}`（逐行在节点详情前加 `【所属分组】`）。无分组不添加前缀，测试通知不虚构分组；`{{message}}` 保持原格式
 - `notification_timezone`：通知输出时间和到期提醒计划使用的 IANA 时区；缺失或非法值回退为 `UTC`
 - `expire_notification_time`：到期提醒每天在通知时区内执行的小时，取值 `0`-`23`；缺失或非法值回退为 `12`
 - `appearance_options` / `theme_options`：必须是非数组对象；`display_mode` 规范为 `bar` / `ring` / `table`；`preferred_theme` 规范为 `auto` / `dark` / `light`，默认 `auto`；`default_language` 规范为 `auto` / `zh` / `en`，默认 `auto`

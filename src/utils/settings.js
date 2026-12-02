@@ -13,7 +13,7 @@ import {
 
 export const APPEARANCE_FIELDS = ['site_title', 'custom_bg', 'custom_bg_mobile', 'favicon', 'custom_head', 'custom_script', 'csp_static', 'csp_api', 'display_mode', 'preferred_theme', 'default_language', 'theme_options'];
 
-export const SITE_FIELDS = ['auto_discovery', 'is_public', 'show_price', 'show_expire', 'show_tf', 'show_three_net_details', 'wss_report_enabled', 'wss_report_hours', 'frontend_ws_timeout_minutes', 'long_history_points', 'tg_notify', 'online_notify', 'tg_bot_token', 'tg_chat_id', 'notification_timezone', 'notification_language', 'expire_notification_time', 'notification_webhook_enabled', 'notification_webhook_url', 'notification_webhook_method', 'notification_webhook_format', 'notification_webhook_headers', 'notification_webhook_body', 'notification_template', 'turnstile_enabled', 'turnstile_login_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'jwt_secret', 'username', 'password', 'cloudflare_account_id', 'cloudflare_token', 'custom_ct', 'custom_cu', 'custom_cm', 'custom_bd', 'node_1', 'node_2', 'node_3', 'node_4', 'custom_ct_name', 'custom_cu_name', 'custom_cm_name', 'custom_bd_name', 'node_1_name', 'node_2_name', 'node_3_name', 'node_4_name', 'expire_reminder', 'resource_alert_rules', 'traffic_alert_threshold', 'theme_url', 'servers_optimized', 'ua', 'probe_catalog'];
+export const SITE_FIELDS = ['auto_discovery', 'is_public', 'show_price', 'show_expire', 'show_tf', 'show_three_net_details', 'wss_report_enabled', 'wss_report_hours', 'frontend_ws_timeout_minutes', 'long_history_points', 'tg_notify', 'online_notify', 'tg_bot_token', 'tg_chat_id', 'notification_timezone', 'notification_language', 'expire_notification_time', 'notification_webhook_enabled', 'notification_webhook_url', 'notification_webhook_method', 'notification_webhook_format', 'notification_webhook_headers', 'notification_webhook_body', 'notification_title', 'notification_template', 'turnstile_enabled', 'turnstile_login_enabled', 'turnstile_site_key', 'turnstile_secret_key', 'jwt_secret', 'username', 'password', 'cloudflare_account_id', 'cloudflare_token', 'custom_ct', 'custom_cu', 'custom_cm', 'custom_bd', 'node_1', 'node_2', 'node_3', 'node_4', 'custom_ct_name', 'custom_cu_name', 'custom_cm_name', 'custom_bd_name', 'node_1_name', 'node_2_name', 'node_3_name', 'node_4_name', 'expire_reminder', 'resource_alert_rules', 'traffic_alert_threshold', 'theme_url', 'servers_optimized', 'ua', 'probe_catalog'];
 
 // 导出/导入服务器时一并迁移站点与外观设置。以下字段与当前部署的环境强绑定，
 // 直接覆盖会让目标站点无法登录、探针失联或告警错位，因此既不导出也不导入：
@@ -60,6 +60,7 @@ export const RESOURCE_ALERT_WINDOW_MAX = 10;
 export const RESOURCE_ALERT_MODE_CONTINUOUS = 'continuous';
 export const RESOURCE_ALERT_MODE_AVERAGE = 'average';
 export const RESOURCE_ALERT_RULES_MAX = 20;
+export const DEFAULT_NOTIFICATION_TITLE = '💌 Cloudflare Server Monitor';
 export const DEFAULT_NOTIFICATION_TEMPLATE = '{{emoji}}【CF Server Monitor】{{event}}\n\n{{message}}\n\n{{time}}';
 export const DEFAULT_NOTIFICATION_WEBHOOK_BODY = '{\n  "title": "{{emoji}} {{event}}",\n  "content": "{{notification}}"\n}';
 const LEGACY_DEFAULT_NOTIFICATION_TEMPLATES = [
@@ -130,6 +131,7 @@ const defaults = {
   notification_webhook_format: 'json',
   notification_webhook_headers: '',
   notification_webhook_body: DEFAULT_NOTIFICATION_WEBHOOK_BODY,
+  notification_title: DEFAULT_NOTIFICATION_TITLE,
   notification_template: DEFAULT_NOTIFICATION_TEMPLATE,
   turnstile_enabled: 'false',
   turnstile_login_enabled: 'false',
@@ -309,6 +311,10 @@ export function normalizeNotificationWebhookBody(value) {
     return DEFAULT_NOTIFICATION_WEBHOOK_BODY;
   }
   return (body || DEFAULT_NOTIFICATION_WEBHOOK_BODY).slice(0, 8000);
+}
+
+export function normalizeNotificationTitle(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_NOTIFICATION_TITLE;
 }
 
 export function normalizeNotificationTemplate(value) {
@@ -742,6 +748,7 @@ export async function loadSiteSettings(db, options = {}) {
     result.notification_webhook_format = normalizeNotificationWebhookFormat(result.notification_webhook_format);
     result.notification_webhook_headers = normalizeNotificationWebhookHeaders(result.notification_webhook_headers);
     result.notification_webhook_body = normalizeNotificationWebhookBody(result.notification_webhook_body);
+    result.notification_title = normalizeNotificationTitle(result.notification_title);
     result.notification_template = normalizeNotificationTemplate(result.notification_template);
     result.notification_timezone = normalizeNotificationTimezone(result.notification_timezone);
     result.notification_language = normalizeNotificationLanguage(result.notification_language);
@@ -918,6 +925,7 @@ export async function saveSiteOptions(db, updates) {
   siteOptions.notification_webhook_format = normalizeNotificationWebhookFormat(siteOptions.notification_webhook_format);
   siteOptions.notification_webhook_headers = normalizeNotificationWebhookHeaders(siteOptions.notification_webhook_headers);
   siteOptions.notification_webhook_body = normalizeNotificationWebhookBody(siteOptions.notification_webhook_body);
+  siteOptions.notification_title = normalizeNotificationTitle(siteOptions.notification_title);
   siteOptions.notification_template = normalizeNotificationTemplate(siteOptions.notification_template);
   siteOptions.notification_timezone = normalizeNotificationTimezone(siteOptions.notification_timezone);
   siteOptions.notification_language = normalizeNotificationLanguage(siteOptions.notification_language);

@@ -11,6 +11,7 @@ import {
   normalizeExpireNotificationTime,
   normalizeBooleanSetting,
   normalizeOnlineNotify,
+  normalizeNotificationTitle,
   normalizeNotificationTemplate,
   normalizeNotificationTimezone,
   normalizeNotificationWebhookBody,
@@ -295,10 +296,11 @@ function buildGroupedResourceAlertEntries(nodes, valueKey, messages) {
     const sourceMetrics = item.alert?.metrics || item.metrics || [];
     if (!Array.isArray(sourceMetrics) || sourceMetrics.length === 0) continue;
 
-    let group = groups.get(serverName);
+    const serverKey = item.server.id || JSON.stringify([item.server.server_group || '', serverName]);
+    let group = groups.get(serverKey);
     if (!group) {
-      group = { serverName, metrics: [], seen: new Set() };
-      groups.set(serverName, group);
+      group = { serverName, server: item.server, metrics: [], seen: new Set() };
+      groups.set(serverKey, group);
     }
 
     for (const metric of sourceMetrics) {
@@ -313,6 +315,7 @@ function buildGroupedResourceAlertEntries(nodes, valueKey, messages) {
     .filter(group => group.metrics.length > 0)
     .map(group => ({
       serverName: group.serverName,
+      server: group.server,
       text: `${group.serverName}  ${group.metrics.join('  ')}`
     }));
 }
@@ -332,7 +335,9 @@ function appendResourceAlertNotificationChunks(payloads, entries, options) {
         event: options.event,
         emoji: options.emoji,
         clients: chunkClients,
-        count: new Set(chunkClients).size || chunkEntries.length,
+        servers: chunkEntries.map(entry => entry.server),
+        groupedMessage: chunkEntries.map(entry => prefixNotificationGroup(entry.server, entry.text)).join('\n'),
+        count: chunkEntries.length,
         message: nodeList
       }
     });
@@ -342,7 +347,7 @@ function appendResourceAlertNotificationChunks(payloads, entries, options) {
 
   for (const entry of entries) {
     const candidateEntries = [...chunkEntries, entry];
-    const candidateNodeList = candidateEntries.map(item => item.text).join('\n');
+    const candidateNodeList = candidateEntries.map(item => prefixNotificationGroup(item.server, item.text)).join('\n');
     const candidate = candidateNodeList;
     if (chunkEntries.length > 0 && candidate.length > RESOURCE_ALERT_NOTIFICATION_SOFT_LIMIT) {
       flush();
@@ -518,6 +523,18 @@ function inferNotificationEmoji(event) {
   return 'ℹ️';
 }
 
+function prefixNotificationGroup(server, text) {
+  const group = String(server?.server_group || '').trim();
+  return group ? `【${group}】${text}` : text;
+}
+
+function buildNodeNotificationDetails(servers, format = server => server.name) {
+  return {
+    servers,
+    groupedMessage: servers.map(server => prefixNotificationGroup(server, format(server))).join('\n')
+  };
+}
+
 function buildNotificationContext(settings, msg, context = {}) {
   const now = formatCurrentTime(settings);
   const clients = normalizeNotificationClients(context);
@@ -525,16 +542,22 @@ function buildNotificationContext(settings, msg, context = {}) {
     ? Number(context.count)
     : clients.length;
   const event = context.event || inferNotificationEvent(msg, getNotificationMessages(settings).events.notification);
-  return {
-    title: '💌 Cloudflare Server Monitor',
+  const groups = [...new Set((context.servers || []).map(server => String(server.server_group || '').trim()).filter(Boolean))];
+  const data = {
     event,
     emoji: context.emoji || inferNotificationEmoji(event),
     client: context.client || clients.join(', '),
     clients: clients.join(', '),
     count: String(count),
     message: context.message || String(msg || ''),
+    grouped_message: context.groupedMessage || context.message || String(msg || ''),
+    group: groups.join(', '),
+    groups: groups.join(', '),
+    server_group: groups.join(', '),
     time: context.time || now
   };
+  data.title = renderTemplate(normalizeNotificationTitle(settings?.notification_title), data);
+  return data;
 }
 
 function formatNotificationMessage(settings, msg, context) {
@@ -727,6 +750,7 @@ export async function evaluateTrafficAlert(env, server, metrics, hooks = {}) {
     const err = await sendNotification(settings, msg, {
       event: messages.events.trafficAlert,
       emoji: '📈',
+      ...buildNodeNotificationDetails([server], () => msg),
       clients: [serverName],
       count: 1,
       message: msg
@@ -1103,7 +1127,7 @@ export async function checkOfflineNodes(db, options = {}) {
 
       if (isOffline && !alertState[s.id]) {
         offlineNodes.push({
-          name: s.name,
+          ...s,
           lastReportTime
         });
         alertState[s.id] = true;
@@ -1128,6 +1152,7 @@ export async function checkOfflineNodes(db, options = {}) {
       await sendNotification(siteSettings, msg, {
         event: messages.events.offline,
         emoji: '❌',
+        ...buildNodeNotificationDetails(offlineNodes, n => `${n.name}  ${messages.lastReport(formatLastReportTime(n.lastReportTime, siteSettings))}`),
         clients: offlineNodes.map(n => n.name),
         count: offlineNodes.length,
         message: nodeList
@@ -1140,6 +1165,7 @@ export async function checkOfflineNodes(db, options = {}) {
       await sendNotification(siteSettings, msg, {
         event: messages.events.recovered,
         emoji: '✅',
+        ...buildNodeNotificationDetails(recoveredNodes),
         clients: recoveredNodes.map(n => n.name),
         count: recoveredNodes.length,
         message: nodeList
@@ -1365,7 +1391,7 @@ export async function checkExpiringServers(db, options = {}) {
         ).bind(renewal.expire_date, billingCycle, s.id).run();
         s.expire_date = renewal.expire_date;
         s.billing_cycle = billingCycle;
-        renewedServers.push({ name: s.name, expire_date: renewal.expire_date });
+        renewedServers.push({ ...s, expire_date: renewal.expire_date });
         debug(`[Cron] 服务器 ${s.name} 已自动续费，到期日期更新为 ${s.expire_date}`);
       }
 
@@ -1382,7 +1408,7 @@ export async function checkExpiringServers(db, options = {}) {
       debug(`[Cron] 检测到服务器 ${s.name} 到期日期 ${s.expire_date}，剩余天数 ${days} 天`);
 
       if (days > 0 && days <= reminderDays) {
-        expiringServers.push({ name: s.name, expire_date: s.expire_date, days });
+        expiringServers.push({ ...s, days });
       }
     }
 
@@ -1398,6 +1424,7 @@ export async function checkExpiringServers(db, options = {}) {
           await sendNotification(siteSettings, renewalList, {
             event: messages.events.renewed,
             emoji: '✅',
+            ...buildNodeNotificationDetails(renewedServers, s => `${s.name}  ${messages.renewedUntil(s.expire_date)}`),
             clients: renewedServers.map(s => s.name),
             count: renewedServers.length,
             message: renewalList
@@ -1416,6 +1443,7 @@ export async function checkExpiringServers(db, options = {}) {
         await sendNotification(siteSettings, msg, {
           event: messages.events.expiring,
           emoji: '⚠️',
+          ...buildNodeNotificationDetails(expiringServers, s => `${s.name}  ${messages.daysLeft(s.days)}  ${s.expire_date}`),
           clients: expiringServers.map(s => s.name),
           count: expiringServers.length,
           message: serverList
