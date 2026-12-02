@@ -686,3 +686,37 @@ test('expiration checks skip permanent purchases and remind finite one-time purc
   assert.match(text, /Recurring monthly/);
   assert.doesNotMatch(text, /Permanent purchase|Permanent monthly/);
 });
+
+test('offline and recovery notifications preserve per-node groups and last-report details', async t => {
+  const messages = setup(t);
+  const settings = makeSettings({ online_notify: 'true', notification_template: '{{group}}|{{server_group}}\n{{grouped_message}}' });
+  const servers = [
+    makeServer(1, { name: '🇸🇬新加坡50M', server_group: '亚洲' }),
+    makeServer(2, { name: 'Frankfurt', server_group: '欧洲' }),
+    makeServer(3, { name: 'Ungrouped', server_group: '' })
+  ];
+  const db = makeDb(settings, servers);
+  t.mock.timers.tick(3 * MINUTE);
+  await checkOfflineNodes(db, { siteSettings: settings });
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].text, /^亚洲, 欧洲\|亚洲, 欧洲\n【亚洲】🇸🇬新加坡50M  最后上报:/);
+  assert.match(messages[0].text, /\n【欧洲】Frankfurt  最后上报:/);
+  assert.match(messages[0].text, /\nUngrouped  最后上报:/);
+  servers.forEach(server => db.timestamps.set(server.id, Date.now()));
+  await checkOfflineNodes(db, { siteSettings: settings });
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].text, '亚洲, 欧洲|亚洲, 欧洲\n【亚洲】🇸🇬新加坡50M\n【欧洲】Frankfurt\nUngrouped');
+});
+
+test('expiration and renewal details keep their server groups', async t => {
+  const messages = setup(t);
+  const servers = [
+    makeServer(1, { name: 'Expiring', server_group: '亚洲', billing_cycle: 'one_time', expire_date: '2026-10-24' }),
+    makeServer(2, { name: 'Renewed', server_group: '欧洲', billing_cycle: 'month', expire_date: '2026-10-24', auto_renewal: '1' })
+  ];
+  const db = makeDb(makeSettings({ expire_reminder: '7', notification_template: '{{server_group}}\n{{grouped_message}}' }), servers);
+  await checkExpiringServers(db, { now: NOW });
+  assert.equal(messages.length, 2);
+  assert.equal(messages[0].text, '欧洲\n【欧洲】Renewed  新到期 2026-11-24');
+  assert.match(messages[1].text, /^亚洲\n【亚洲】Expiring  剩余\d+天  2026-10-24$/);
+});

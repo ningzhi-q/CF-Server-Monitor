@@ -380,6 +380,8 @@ Default Webhook parameters:
 }
 ```
 
+The Notification Title setting controls Feishu card headers and other title-capable channels. It defaults to `💌 Cloudflare Server Monitor` and accepts literal text or variables such as `{{emoji}} {{event}}`. An empty value restores the default. Saving, sending a test, and settings import/export all support this field.
+
 Default notification template:
 
 ```text
@@ -398,10 +400,12 @@ Available template variables:
 | `{{event}}` | Event name, such as `Offline Alert` or `Resource Recovery` |
 | `{{client}}` / `{{clients}}` | Server names in this notification, joined by comma for multiple servers |
 | `{{count}}` | Number of affected servers; not shown by the default template, but available for custom templates |
-| `{{message}}` | Detailed notification list |
+| `{{message}}` | Original detailed notification list |
+| `{{grouped_message}}` | Each node detail row prefixed with its own `【group】`; rows without a group keep their original text |
+| `{{group}}` / `{{groups}}` / `{{server_group}}` | Distinct non-empty groups involved in the notification, comma-separated; empty when no node group is available |
 | `{{time}}` | Send time formatted in the notification timezone |
 | `{{notification}}` | Full content after applying the notification template, usually used as Webhook `content` |
-| `{{title}}` | Fixed title `💌 Cloudflare Server Monitor` |
+| `{{title}}` | Rendered notification title; defaults to `💌 Cloudflare Server Monitor`. Available in the body and custom Webhooks. |
 
 Supported alert types:
 

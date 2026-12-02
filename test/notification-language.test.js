@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildResourceAlertNotificationPayloads, evaluateTrafficAlert } from '../src/services/notification.js';
+import { buildResourceAlertNotificationPayloads, evaluateTrafficAlert, sendNotification } from '../src/services/notification.js';
 import { clearSiteSettingsCache, normalizeNotificationLanguage } from '../src/utils/settings.js';
 import { getNotificationMessages } from '../src/services/notificationMessages.js';
 import { NOTIFICATION_LANGUAGE_CODES } from '../src/shared/languages.js';
@@ -104,4 +104,77 @@ test('monthly traffic alert sends a Spanish Telegram message', async () => {
   assert.match(requests[0].body.text, /Alerta de tráfico mensual/);
   assert.match(requests[0].body.text, /Box  Usados 90\.0 GB de 100 GB este mes \(90\.0% ≥ 80%\)/);
   assert.doesNotMatch(requests[0].body.text, /[一-鿿]/);
+});
+
+test('Feishu cards render custom title and group variables without changing legacy message', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return new Response('{"ok":true}');
+  });
+  const settings = {
+    tg_bot_token: 'https://open.feishu.cn/open-apis/bot/v2/hook/test',
+    notification_title: '{{emoji}} 我的监控 · {{event}} · {{group}}',
+    notification_template: '{{title}}\n{{group}}|{{groups}}|{{server_group}}\n{{grouped_message}}\n原文: {{message}}'
+  };
+  await sendNotification(settings, '🇸🇬新加坡50M\nBox', {
+    event: '节点恢复通知', emoji: '✅', clients: ['🇸🇬新加坡50M', 'Box'],
+    servers: [{ server_group: '亚洲' }, { server_group: '欧洲' }, { server_group: '亚洲' }],
+    groupedMessage: '【亚洲】🇸🇬新加坡50M\n【欧洲】Box'
+  });
+  const card = requests[0].card;
+  assert.equal(card.header.title.content, '✅ 我的监控 · 节点恢复通知 · 亚洲, 欧洲');
+  assert.equal(card.header.title.tag, 'plain_text');
+  assert.equal(card.body.elements[0].content,
+    '✅ 我的监控 · 节点恢复通知 · 亚洲, 欧洲\n亚洲, 欧洲|亚洲, 欧洲|亚洲, 欧洲\n【亚洲】🇸🇬新加坡50M\n【欧洲】Box\n原文: 🇸🇬新加坡50M\nBox');
+
+  for (const title of [undefined, '', '   ']) {
+    await sendNotification({ ...settings, notification_title: title, notification_template: '{{group}}|{{grouped_message}}' }, '测试消息');
+    assert.equal(requests.at(-1).card.header.title.content, '💌 Cloudflare Server Monitor');
+    assert.equal(requests.at(-1).card.body.elements[0].content, '|测试消息');
+  }
+});
+
+test('resource rows retain their own groups even when server names match', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return new Response('{"ok":true}');
+  });
+  const nodes = ['亚洲', '欧洲', ''].map((group, index) => ({
+    ...netInAlert[0], server: { id: `node-${index}`, name: 'web-1', server_group: group }
+  }));
+  const settings = { tg_bot_token: 'token', tg_chat_id: 'chat', notification_template: '{{group}}\n{{grouped_message}}' };
+  for (const payload of buildResourceAlertNotificationPayloads(nodes, nodes, settings)) {
+    await sendNotification(settings, payload.msg, payload.context);
+  }
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.equal(request.text, '亚洲, 欧洲\n【亚洲】web-1  下行网速 40.0 Mbps\n【欧洲】web-1  下行网速 40.0 Mbps\nweb-1  下行网速 40.0 Mbps');
+  }
+});
+
+test('monthly traffic alerts carry the owning server group into templates', async t => {
+  clearSiteSettingsCache();
+  t.after(clearSiteSettingsCache);
+  const siteSettings = {
+    jwt_secret: 'a'.repeat(64), tg_bot_token: 'token', tg_chat_id: 'chat',
+    traffic_alert_threshold: '80', notification_template: '{{group}}\n{{grouped_message}}'
+  };
+  const db = { prepare(sql) { return {
+    bind() { return this; },
+    async first() { return sql.includes("key = 'site_options'") ? { value: JSON.stringify(siteSettings) } : null; },
+    async all() { return { results: [] }; },
+    async run() { return { success: true, meta: { changes: 1 } }; }
+  }; } };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return new Response('{"ok":true}');
+  });
+  await evaluateTrafficAlert({ DB: db }, {
+    id: 'server-1', name: 'Box', server_group: '亚洲', traffic_limit: '100', traffic_calc_type: 'total'
+  }, { net_rx_monthly: 90 * 1024 ** 3, net_tx_monthly: 0 });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].text, '亚洲\n【亚洲】Box  本月已用 90.0 GB / 限额 100 GB（90.0% ≥ 80%）');
 });
