@@ -609,6 +609,7 @@ import AutoDiscoveryCommandModal from './components/AutoDiscoveryCommandModal.vu
 import { adminApi, login, logout as apiLogout, upgradeDatabase, clearHistory, fetchConfig } from '../../utils/api'
 import { hasMultipleApiBases, getApiBases } from '../../utils/config.js'
 import { copyTextToClipboard } from '../../utils/clipboard.js'
+import { buildLinuxGoInstallCommand } from '../../utils/installCommand.js'
 import { normalizeLanguagePreference, normalizeNotificationLanguagePreference, t, useTranslation } from '../../utils/i18n'
 import { PING_NODE_FIELDS, validatePingNode } from '../../utils/pingNode.js'
 import { normalizeDisplayMode, resolveDisplayMode } from '../../utils/displayMode.js'
@@ -1765,7 +1766,13 @@ const addServer = async () => {
 
 const getInstallCommand = (serverId) => {
   const HOST = selectedApiBase.value
-  return `curl -sL ${HOST}/install.sh | bash -s install -id=${serverId} -secret='${apiSecret.value}' -url=${HOST}/update`
+  return buildLinuxGoInstallCommand({
+    serverId,
+    secret: apiSecret.value,
+    workerUrl: `${HOST}/update`,
+    autoUpdate: true,
+    userAgent: installUserAgent()
+  })
 }
 
 const copyInstallCommand = async (serverId) => {
@@ -1969,19 +1976,15 @@ const getCustomInstallCommand = () => {
       `  ${image}`
     ].join('\n')
   }
-  const params = ['install']
-  if (proxy) params.push(`--install-ghproxy=${quotePosixShellArg(proxy)}`)
-  if (version) params.push(`--install-version=${quotePosixShellArg(version)}`)
-  params.push(
-    `-id=${copyServerId.value}`,
-    `-secret=${quotePosixShellArg(apiSecret.value)}`,
-    `-url=${HOST}/update`,
-    `-auto_update=${autoUpdateFlag}`
-  )
-  const ua = installUserAgent()
-  if (ua) params.push(`-ua=${quotePosixShellArg(ua)}`)
-  const ghUrl = buildGhRawUrl(proxy, '/ningzhi-q/cfsm-agent/main/install.sh')
-  const installCommand = `curl -fsSL ${quotePosixShellArg(ghUrl)} | sh -s -- ${params.join(' ')}`
+  const installCommand = buildLinuxGoInstallCommand({
+    serverId: copyServerId.value,
+    secret: apiSecret.value,
+    workerUrl: `${HOST}/update`,
+    autoUpdate: Boolean(autoUpdateFlag),
+    userAgent: installUserAgent(),
+    proxy,
+    version
+  })
   if (!isDedicatedUserInstall) return installCommand
 
   return buildInstallAsCfsmCommand(installCommand, trans.value.nonRootInstallRunStep)
