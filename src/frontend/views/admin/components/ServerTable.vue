@@ -177,6 +177,7 @@ import { getFlagRegionCode, formatBytes } from '../../../utils/api'
 import { getPublicAssetUrl } from '../../../utils/config'
 import { currentLang } from '../../../utils/i18n'
 import { detectBillingCycle, detectCurrencySymbol, getBillingCycleOption, getLocalizedOptionField, isEnabledFlag, isFreePrice, isPermanentExpiration, supportsAutoRenewal, normalizeCurrency, normalizePrice } from '../../../utils/server.js'
+import { isAgentVersionCurrentOrNewer } from '../../../utils/agentVersion.js'
 import OsIcon from '../../../components/OsIcon.vue'
 import HelpTooltip from '../../../components/HelpTooltip.vue'
 
@@ -468,7 +469,7 @@ const normalizeVersion = (version) => String(version || '').trim()
 const getAgentVersionClass = (version) => {
   const latest = normalizeVersion(props.latestAgentVersion)
   if (!latest) return ''
-  return normalizeVersion(version) === latest ? 'text-green' : 'text-red'
+  return isAgentVersionCurrentOrNewer(version, latest) ? 'text-green' : 'text-red'
 }
 const getServerQuery = () => props.selectedApiIndex ? `?apiIndex=${props.selectedApiIndex}` : ''
 // 详情页是公开页面，走域名根路径入口 /#/server/:id
